@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>失物回家 · 小程序原型</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="phone">
+  <header><h1 id="t-appname">失物回家</h1><p id="t-appsub">深外高中部 · 失物招领小程序原型 V0.2</p>
+    <div class="langswitch" style="position:absolute;right:14px;top:12px;">
+      <button id="lz" onclick="setLang('zh')">中</button>
+      <button id="le" onclick="setLang('en')">EN</button>
+    </div>
+  </header>
+
+  <!-- ===== 语言选择首屏 ===== -->
+  <div class="langscreen" id="langscreen">
+    <div class="langlogo">🧭</div>
+    <div class="langtitle" id="lgt">选择语言</div>
+    <div class="langsub" id="lgs">请选择你习惯的语言<br>You can change it later in the top-right corner</div>
+    <div class="langopt sel" id="opt-zh" onclick="pickLang('zh')">
+      <div class="flag">🇨🇳</div>
+      <div><div class="nm">简体中文</div><div class="sm">Simplified Chinese</div></div>
+    </div>
+    <div class="langopt" id="opt-en" onclick="pickLang('en')">
+      <div class="flag">🇬🇧</div>
+      <div><div class="nm">English</div><div class="sm">英语</div></div>
+    </div>
+    <button class="btn langgo" id="lgbtn" onclick="startApp()">开始使用 →</button>
+    <div class="langfoot" id="lgf">深外高中部 · 失物招领<br>Shenzhen Foreign Languages School</div>
+  </div>
+  <div id="pages">
+
+    <div class="page on" id="pg-home">
+      <div class="search"><input id="kw" data-i18n="ph.search" oninput="renderHome()"></div>
+      <div class="parsebar" id="parsebar"></div>
+      <div class="chips" id="chips"></div>
+      <div id="home-list"></div>
+    </div>
+
+    <div class="page" id="pg-pub">
+      <div class="seg">
+        <button class="on" id="seg-found" data-i18n="pub.found" onclick="setPubType('found')"></button>
+        <button id="seg-lost" data-i18n="pub.lost" onclick="setPubType('lost')"></button>
+      </div>
+      <div class="note" data-i18n="pub.privacy"></div>
+      <div class="field"><label data-i18n="pub.photoLbl"></label>
+        <div class="imgpick" id="f-imgpick" data-i18n="pub.photoTip" onclick="document.getElementById('f-img-lib').click()"></div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button class="btn sm ghost" style="flex:1" data-i18n="pub.cam" onclick="document.getElementById('f-img-cam').click()"></button>
+          <button class="btn sm ghost" style="flex:1" data-i18n="pub.lib" onclick="document.getElementById('f-img-lib').click()"></button>
+        </div>
+        <input type="file" id="f-img-cam" accept="image/*" capture="environment" hidden onchange="pickImg(this)">
+        <input type="file" id="f-img-lib" accept="image/*" hidden onchange="pickImg(this)">
+        <div class="recog" id="recog"></div>
+      </div>
+      <div class="field"><label data-i18n="pub.quickLbl"></label>
+        <div class="itemgrid" id="itemgrid"></div>
+      </div>
+      <div class="field"><label data-i18n="pub.nameLbl"></label><input id="f-name" data-i18n-ph="pub.namePh"></div>
+      <div class="field"><label data-i18n="pub.catLbl"></label><select id="f-cat"></select></div>
+      <div class="field"><label data-i18n="pub.locLbl"></label><input id="f-loc" data-i18n-ph="pub.locPh"></div>
+      <div class="field"><label data-i18n="pub.timeLbl"></label><input id="f-time" type="datetime-local"></div>
+      <div class="field"><label data-i18n="pub.descLbl"></label><textarea id="f-desc" data-i18n-ph="pub.descPh"></textarea></div>
+      <div class="field"><label data-i18n="pub.contactLbl"></label><input id="f-contact" data-i18n-ph="pub.contactPh"></div>
+      <label class="depchk" id="f-depwrap" style="display:none;align-items:center;gap:8px;margin:2px 0 4px;font-size:13px;color:#1c2b26;cursor:pointer"><input type="checkbox" id="f-deposit"> <span data-i18n="pub.deposit"></span></label>
+      <button class="btn" data-i18n="pub.submit" onclick="submitPub()"></button>
+    </div>
+
+    <div class="page" id="pg-msg">
+      <div id="msg-list"></div>
+    </div>
+
+    <div class="page" id="pg-me">
+      <div class="ptcard">
+        <div style="display:flex;align-items:center;gap:12px">
+          <div class="ptbig" id="pt-bal">0</div>
+          <div style="flex:1">
+            <div style="font-size:13px;color:#7d8a84" data-i18n="pt.balLbl"></div>
+            <div style="font-size:11px;color:#9aa8a2;margin-top:2px" data-i18n="pt.balSub"></div>
+          </div>
+          <button class="btn sm ghost" style="white-space:nowrap" data-i18n="pt.exchange" onclick="go('exchange')"></button>
+        </div>
+        <div id="pt-log" style="margin-top:12px"></div>
+      </div>
+      <div class="panel" style="padding:14px;">
+        <div style="font-size:14px;font-weight:600;color:#1c2b26;margin-bottom:8px;" data-i18n="me.myPub"></div>
+        <div id="me-pub"></div>
+      </div>
+      <div class="panel" style="padding:14px;">
+        <div style="font-size:14px;font-weight:600;color:#1c2b26;margin-bottom:8px;" data-i18n="me.myClaim"></div>
+        <div id="me-claim"></div>
+      </div>
+      <button class="btn ghost" data-i18n="me.reload" onclick="resetAll()"></button>
+      <button class="btn ghost" style="margin-top:10px;color:#7d8a84;border-color:#c9d2cd" data-i18n="me.admin" onclick="adminLogin()"></button>
+    </div>
+
+    <div class="page" id="pg-exchange"></div>
+    <div class="page" id="pg-detail"></div>
+
+    <div class="page" id="pg-admin"></div>
+  </div>
+
+  <button class="fab" onclick="go('pub')" title="发布">＋</button>
+
+  <div class="tabbar">
+    <button class="on" id="tb-home" onclick="go('home')"><span class="ic">🏠</span><span data-i18n="tab.home"></span></button>
+    <button id="tb-msg" onclick="go('msg')"><span class="ic">🔔</span><span data-i18n="tab.msg"></span></button>
+    <button id="tb-me" onclick="go('me')"><span class="ic">👤</span><span data-i18n="tab.me"></span></button>
+  </div>
+
+  <div class="mask" id="mask" onclick="if(event.target===this)closeSheet()"><div class="sheet" id="sheet"></div></div>
+  <div class="toast" id="toast"></div>
+</div>
+
+<script src="app.js"></script>
+<script src="gate.js"></script>
+</body>
+</html>
