@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GAP · AP 学习提示词系统 — 从此不用粘贴任何提示词</title>
+<meta name="description" content="GAP：为 AP 学生构建的常驻提示词系统。一个 AGENT.md 常驻人格位+全局限制+工具表，五个学习功能懒加载，初始化由模型代做。">
+<style>
+:root{
+  --paper:#050D33; --card:#0C1A4A; --ink:#EAF1FF; --ink-soft:#9DB0DE;
+  --grid:#1A2F66; --red:#5B9BD5; --red-soft:rgba(0,71,255,.18);
+  --hi:#5B9BD5; --ok:#46C08A; --accent:#0047FF; --accent-ink:#E8F0FF; --mono:ui-monospace,"JetBrains Mono","Cascadia Code",Consolas,monospace;
+  --sans:-apple-system,"PingFang SC","Source Han Sans SC","Noto Sans CJK SC","Microsoft YaHei",system-ui,sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--paper);color:var(--ink);line-height:1.7;
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:28px 28px;background-position:center top}
+::selection{background:var(--hi);color:#05122E}
+a{color:var(--red);text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px;border-radius:2px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+.mark{background:linear-gradient(transparent 55%,rgba(91,155,213,.62) 55%);padding:0 .15em}
+.redpen{color:var(--red);font-weight:700}
+.mono{font-family:var(--mono);font-size:.92em;background:rgba(91,155,213,.16);border:1px solid var(--grid);border-radius:4px;padding:.08em .4em}
+/* ---- section header: 批改印章 ---- */
+.sec{padding:72px 0 56px}
+.sec-head{display:flex;align-items:baseline;gap:14px;margin-bottom:8px}
+.stamp{font-family:var(--mono);font-weight:700;font-size:.8rem;color:var(--red);border:2.5px solid var(--red);
+  border-radius:6px;padding:2px 10px;transform:rotate(-4deg);letter-spacing:.12em;white-space:nowrap;opacity:.9}
+.sec h2{font-size:1.9rem;font-weight:900;letter-spacing:.01em}
+.sec .sub{color:var(--ink-soft);margin-bottom:36px;font-size:.98rem}
+/* ---- hero ---- */
+.hero{padding:88px 0 64px;display:grid;grid-template-columns:1.05fr .95fr;gap:52px;align-items:center}
+.hero .eyebrow{font-family:var(--mono);font-size:.85rem;color:var(--red);letter-spacing:.2em;margin-bottom:14px}
+.hero h1{font-size:clamp(2.2rem,5vw,3.4rem);line-height:1.18;font-weight:900}
+.hero h1 small{display:block;font-family:var(--mono);font-size:.55em;color:var(--ink-soft);font-weight:600;margin-top:14px}
+.hero .goal{margin:22px 0 30px;color:var(--ink-soft);max-width:34em}
+.hero .cta-row{display:flex;gap:14px;flex-wrap:wrap}
+.btn{display:inline-block;font-weight:700;border-radius:8px;padding:12px 22px;text-decoration:none;transition:transform .15s}
+.btn-main{background:var(--accent);color:var(--accent-ink)}.btn-main:hover{transform:translateY(-2px)}
+.btn-ghost{border:2px solid var(--red);color:var(--red)}.btn-ghost:hover{background:var(--red-soft)}
+/* ---- chat demo (signature) ---- */
+.demo{background:var(--card);border:2px solid var(--accent);border-radius:10px;box-shadow:8px 8px 0 var(--grid);overflow:hidden;font-size:.9rem}
+.demo .bar{background:var(--accent);color:var(--accent-ink);font-family:var(--mono);font-size:.75rem;padding:8px 14px;display:flex;justify-content:space-between}
+.demo .body{padding:16px;display:grid;gap:10px;min-height:290px;max-height:400px;overflow:auto;align-content:start;scrollbar-width:thin}
+.bub{border-radius:10px;padding:9px 13px;max-width:92%;opacity:0;transform:translateY(8px);transition:all .4s}
+.bub.on{opacity:1;transform:none}
+.bub.user{background:var(--accent);color:var(--accent-ink);justify-self:end;font-family:var(--mono)}
+.bub.sys{background:rgba(91,155,213,.12);border-left:3px solid var(--ink-soft);font-family:var(--mono);font-size:.82rem;align-self:stretch;justify-self:stretch}
+.bub.load{border-left:3px solid var(--red);background:var(--red-soft);font-family:var(--mono);font-size:.82rem;align-self:stretch;justify-self:stretch}
+.bub.bot{border:2px solid var(--red);border-radius:12px 12px 12px 2px;align-self:start;background:#fff}
+.bub .tag{font-family:var(--mono);font-size:.7rem;color:var(--ink-soft);display:block;margin-bottom:2px}
+/* ---- cards ---- */
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.card{background:var(--card);border:1.5px solid #22396f;border-radius:10px;padding:24px;position:relative}
+.card h3{font-size:1.08rem;margin-bottom:8px}
+.card.bad{border-top:4px solid var(--red)}
+.card .kicker{font-family:var(--mono);font-size:.72rem;color:var(--red);letter-spacing:.15em;margin-bottom:10px}
+.card p{font-size:.92rem;color:var(--ink-soft)}
+/* ---- architecture ---- */
+.arch{display:grid;grid-template-columns:1.15fr .85fr;gap:26px;align-items:stretch}
+.agentbox{background:var(--card);border:2px solid var(--accent);border-radius:10px;overflow:hidden}
+.agentbox .hd{background:var(--accent);color:var(--accent-ink);font-family:var(--mono);padding:10px 16px;font-size:.85rem;display:flex;justify-content:space-between}
+.slot{border-bottom:1px dashed var(--grid);padding:13px 16px;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:baseline}
+.slot:last-child{border-bottom:none}
+.slot .nm{font-family:var(--mono);font-weight:700;font-size:.86rem}
+.slot .ds{font-size:.88rem;color:var(--ink-soft)}
+.slot .cost{font-family:var(--mono);font-size:.72rem;color:var(--ok);white-space:nowrap}
+.funcline{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px;align-items:center}
+.fchip{font-family:var(--mono);font-size:.8rem;border:1.5px solid var(--ink-soft);border-radius:8px;padding:7px 12px;background:var(--card);transition:.2s}
+.fchip:hover{border-color:var(--red);color:var(--red);transform:translateY(-2px)}
+.arrow{font-family:var(--mono);color:var(--red);font-weight:700}
+.sidebox{background:var(--card);border:1.5px solid var(--grid);border-radius:10px;padding:22px}
+.sidebox h4{margin-bottom:12px;font-size:1rem}
+.metric{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--grid);padding:9px 0;font-size:.9rem}
+.metric:last-child{border:none}
+.metric b{font-family:var(--mono)}
+/* ---- prompt assets ---- */
+.rules{counter-reset:rule;display:grid;grid-template-columns:1fr 1fr;gap:10px 22px}
+.rule{background:var(--card);border:1.5px solid var(--grid);border-left:4px solid var(--red);border-radius:8px;padding:12px 14px 12px 44px;position:relative;font-size:.9rem}
+.rule::before{counter-increment:rule;content:counter(rule);position:absolute;left:12px;top:11px;font-family:var(--mono);font-weight:700;color:var(--red)}
+.rule b{color:var(--ink)}
+.fcard{background:var(--card);border:1.5px solid var(--grid);border-radius:10px;padding:24px;margin-top:18px;display:grid;grid-template-columns:170px 1fr;gap:20px}
+.fcard .fid{font-family:var(--mono)}
+.fcard .fid .no{font-size:1.7rem;font-weight:700;color:var(--red)}
+.fcard .fid .trigger{display:block;margin-top:8px;font-size:.78rem;background:var(--hi);padding:3px 6px;border-radius:3px;color:#05122E}
+.fcard h3{font-size:1.15rem;margin-bottom:6px}
+.fcard .why{color:var(--ink-soft);font-size:.92rem;margin-bottom:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.chip{font-family:var(--mono);font-size:.76rem;background:rgba(91,155,213,.14);border:1px solid var(--grid);border-radius:20px;padding:3px 10px}
+.fcard .note{font-size:.88rem;border-top:1px dashed var(--grid);padding-top:10px}
+/* ---- quickstart ---- */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.step{background:var(--accent);color:var(--accent-ink);border-radius:10px;padding:24px}
+.step .n{font-family:var(--mono);font-size:2rem;font-weight:700;color:var(--hi)}
+.step h3{margin:8px 0 6px;font-size:1.05rem}
+.step p{font-size:.88rem;opacity:.85}
+.step code{font-family:var(--mono);background:rgba(255,255,255,.14);padding:.1em .4em;border-radius:4px}
+table.trig{width:100%;border-collapse:collapse;margin-top:26px;background:var(--card);border-radius:10px;overflow:hidden;font-size:.9rem}
+table.trig th{background:var(--accent);color:var(--accent-ink);text-align:left;padding:11px 14px;font-family:var(--mono);font-size:.8rem;letter-spacing:.08em}
+table.trig td{padding:11px 14px;border-bottom:1px solid var(--grid);vertical-align:top}
+table.trig tr:last-child td{border-bottom:none}
+table.trig td:first-child{font-weight:700;white-space:nowrap}
+table.trig td:nth-child(2){font-family:var(--mono);font-size:.82rem;color:var(--red);font-weight:600}
+/* ---- faq / footer ---- */
+
+.cmdbox{margin:28px 0 0;background:var(--card);border:2px solid var(--accent);border-radius:10px;padding:20px 22px;box-shadow:6px 6px 0 var(--grid)}
+.cmdbox h3{font-size:1.12rem}
+.cmd-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.copybtn{font-family:var(--mono);font-size:.8rem;font-weight:700;color:var(--accent-ink);background:var(--accent);border:none;border-radius:6px;padding:8px 16px;cursor:pointer;transition:.15s}
+.copybtn:hover{background:var(--accent-hi);color:#05122E}
+.cmdtext{font-family:var(--mono);font-size:.8rem;line-height:1.8;background:rgba(91,155,213,.10);border:1px dashed var(--accent-hi);border-radius:8px;padding:14px 16px;white-space:pre-wrap;word-break:break-word}
+.cmdnote{margin-top:10px;font-size:.85rem;color:var(--ink-soft)}
+.faq details{background:var(--card);border:1.5px solid var(--grid);border-radius:8px;padding:14px 18px;margin-top:12px}
+.faq summary{font-weight:700;cursor:pointer}
+.faq p{margin-top:8px;color:var(--ink-soft);font-size:.92rem}
+footer{padding:44px 0 64px;border-top:2px solid var(--accent);margin-top:40px;font-size:.88rem;color:var(--ink-soft)}
+footer .mono{font-size:.8rem}
+.reveal{opacity:0;transform:translateY(16px);transition:all .6s ease}
+.reveal.on{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.reveal,.bub{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}}
+@media (max-width:900px){
+  .hero{grid-template-columns:1fr;padding-top:56px}
+  .grid3,.steps,.rules{grid-template-columns:1fr}
+  .arch{grid-template-columns:1fr}
+  .fcard{grid-template-columns:1fr}
+}
+
+.lang-top{position:fixed;top:14px;right:16px;z-index:60;display:flex;gap:6px;align-items:center}
+.langbtn{font-family:var(--mono);font-weight:700;font-size:.8rem;letter-spacing:.06em;color:var(--ink-soft);
+  background:rgba(12,26,74,.9);border:1.5px solid var(--accent-hi);border-radius:20px;padding:7px 15px;cursor:pointer;backdrop-filter:blur(6px);transition:.18s}
+.langbtn:hover{color:var(--ink);border-color:var(--accent)}
+.langbtn[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+@media(max-width:600px){.lang-top{top:8px;right:8px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+<div class="lang-top" role="group" aria-label="Language"><button id="langZh" class="langbtn" aria-pressed="true">中文</button><button id="langEn" class="langbtn" aria-pressed="false" aria-label="Switch to English">EN</button></div>
+<header class="wrap hero">
+  <div>
+    <div class="eyebrow" data-en="GAP · GENERAL AP PROMPTS">GAP · GENERAL AP PROMPTS</div>
+    <h1 data-en='Prompts <span class="mark">baked into</span> every reply —<br>you just talk in plain words.<small>GAP — a resident prompt system for AP students</small>'>把提示词<span class="mark">焊进对话</span>，<br>你只需要说人话。<small>GAP — 一个 AP 学生的常驻提示词系统</small></h1>
+    <p class="goal" data-en='Install it, and the AI rereads your rules before every answer: <span class="redpen">no fabrication, keep the English originals, ask me before guessing the error cause, exports become a real binder</span>. Five study modules hide behind one tool table — a file loads only when its trigger phrase hits. Not one wasted token.'>装了它，AI 每次回答前都会先读你的规则：<span class="redpen">不编造、保留英文原题、错因要问你、导出要成书</span>。五个学习功能藏在一张工具表后面，说到触发词才加载，一个字都不浪费。</p>
+    <div class="cta-row">
+      <a class="btn btn-main" href="https://raw.githubusercontent.com/Baselander/GAP/main/prompt-loader.zip" data-en="⬇ Download prompt-loader.zip">⬇ 下载 prompt-loader.zip</a>
+      <a class="btn btn-ghost" href="#start" data-en="See how it works ↓">30 秒看懂怎么开始 ↓</a>
+      <a class="btn btn-ghost" href="#assets" data-en="Browse the prompts">直接看提示词资产</a>
+    </div>
+  </div>
+  <div class="demo" aria-label="工作机制演示">
+    <div class="bar"><span data-en="Chat window · prompt-loader active">对话窗口 · prompt-loader 已启用</span><span aria-hidden="true">●</span></div>
+    <div class="body">
+      <div class="bub user" data-d data-en='“do this” (I just posted a Physics 1 FRQ)'>做这个（刚发了一道 Physics 1 的 FRQ）</div>
+      <div class="bub load" data-d data-en='<span class="tag">resident · loaded every turn</span>AGENT.md → persona(off) · 10 global rules ✓ · tool table · config — trigger “do this” hit → pointer → functions/gap01-ap-qa.md'><span class="tag">每轮常驻 · 已读取</span>AGENT.md → 人格(关) · 全局限制 ✓ · 工具表 · 配置 → 命中「做这个」→ 指针指向 functions/gap01-ap-qa.md</div>
+      <div class="bub load" data-d data-en='<span class="tag">lazy load · once only</span>reading gap01-ap-qa.md ✅ (AP Q&amp;A activated — stays on until “exit module”)'><span class="tag">懒加载 · 仅此一次</span>读取 gap01-ap-qa.md ✅（激活 AP问答，保持到「退出功能」）</div>
+      <div class="bub bot" data-d data-en='<span class="tag">AI</span>This FRQ tests <b>forces &amp; Newton’s laws</b> (Unit 2). Materials check: rubric <span class="mono">missing / to confirm</span> — solving step by step —<br>Step 1 · pick the system, draw the FBD… <span class="redpen">#deep · go deeper  #practice · 5 variants  #Chinese · CN mode</span>'><span class="tag">AI</span>本题涉及：<b>力与牛顿定律</b>（Unit 2）。先核对材料：rubric <span class="mono">缺失/待确认</span>，我先按题干分步解——<br>Step 1 · 选系统、画受力图…… <span class="redpen">#deep 深入 #practice 变式5题 #Chinese 中文化</span></div>
+      <div class="bub user" data-d data-en='“exit module”'>退出功能</div>
+      <div class="bub sys" data-d data-en='<span class="tag">state</span>AP Q&amp;A deactivated — only AGENT.md global rules remain. Normal chat resumes next message.'><span class="tag">状态</span>AP问答已停用，只留 AGENT.md 全局限制。下一条消息起恢复普通对话。</div>
+      <div class="bub load" data-d style="border-left-color:var(--ok);background:rgba(70,192,138,.14)" data-en='<span class="tag">how this works</span>Nothing was pasted — personas, rules and paths live in files. “#” phrases only apply while a module is active.'><span class="tag">机制注解</span>模型没抄规则、没贴长提示词——人设、规则、路径全在文件里；「#」短语只在功能激活时有效。</div>
+    </div>
+  </div>
+</header>
+<section class="sec reveal" id="why">
+  <div class="sec-head"><span class="stamp">WHY 01</span><h2 data-en="Three problems it solves">要解决的三件事</h2></div>
+  <p class="sub" data-en="The prompt is the actual asset — and three walls stand between you and using one: hard to write, impossible to carry, expensive to install.">本体是提示词。而用提示词要过三道坎：写不出、带不进、装全量太贵。</p>
+  <div class="grid3">
+    <div class="card bad"><div class="kicker" data-en="PAIN A">痛点 A</div><h3 data-en="Good prompts are hard to write">提示词本身难写</h3><p data-en="The rules that actually stop hallucination — no fabrication, keep the originals, separate official scores from guesses, ask when unsure — took months of trial and error on real homework. Engineering one from scratch is harder than the problems themselves.">真正能防翻车的规则（不编造、保留原题、官方分和AI判断分开、不确定先问），全是拿真实作业一次次试错磨出来的。从零写一段靠谱的，比做题本身还累。</p></div>
+    <div class="card bad"><div class="kicker" data-en="PAIN B">痛点 B</div><h3 data-en="What you write won’t carry in">写好也带不进对话</h3><p data-en="A fresh chat resets to zero. Nobody pastes 300 lines every time — and the moment you skip the paste, the rules skip with it: miss “keep the English originals” once and the whole binder gets polluted.">无论写得多好，新对话一律归零：没人会每次整段复制近 300 行；而不复制的那次，规矩就跟着缺位——"保留英文原题"漏交代一次，污染的就是整本错题本。</p></div>
+    <div class="card bad"><div class="kicker" data-en="PAIN C">痛点 C</div><h3 data-en="Dumping it all is too heavy">全塞上下文又太贵</h3><p data-en="Paste six rulebooks at once and the model can’t tell what governs what — tokens burn fast, and wrong answers end up on you.">把六个功能的规则一股脑贴进对话，模型分不清谁管什么，token 烧得飞快，答错题还怪不到模型头上。</p></div>
+  </div>
+</section>
+<section class="sec reveal" id="arch">
+  <div class="sec-head"><span class="stamp">HOW 02</span><h2 data-en="One resident file, acting as triage desk">一个常驻文件的分诊台</h2></div>
+  <p class="sub" data-en="Every turn the model reads exactly one file — AGENT.md. Everything else is a pointer: fetched on hit, kept warm after.">每轮对话模型只看一张 <span class="mono">AGENT.md</span>；其余全部是指针，命中才读，读完保持生效。</p>
+  <div class="arch">
+    <div class="agentbox">
+      <div class="hd"><span>prompts/AGENT.md</span><span data-en="resident · the only default file">每轮常驻 · 唯一默认文件</span></div>
+      <div class="slot"><span class="nm" data-en="1 · Persona slot">一、人格位</span><span class="ds" data-en="Empty by default. Want one? Paste the persona prompt and say “save as persona” — it mounts into the tool table; /stop removes it. Personas tune tone only; content rules always outrank them.">默认「无」。想用人设？把提示词发给自己，一句"存成人设"即可挂上，/stop 摘掉。人设只改语气，永远压不过内容规范。</span><span class="cost" data-en="always">常开</span></div>
+      <div class="slot"><span class="nm" data-en="2 · Global rules ×10">二、全局限制 ×10</span><span class="ds" data-en="GAP_00’s ten universal rules: no fabrication, keep English originals, separate official scores from AI judgment, ask when unsure — every module obeys these.">GAP_00 十条通用规范：不编造、保留英文原题、区分官方分与AI判断、不确定先问……任何功能都必须遵守。</span><span class="cost" data-en="always">常开</span></div>
+      <div class="slot"><span class="nm" data-en="3 · Tool table">三、工具表</span><span class="ds" data-en="Module name + trigger phrase + file pointer. The model triages every message against this table and loads a file only on a hit.">功能名 + 触发说法 + 文件指针。模型拿你的消息对照它做"分诊"，命中才去读指针文件。</span><span class="cost" data-en="always">常开</span></div>
+      <div class="slot"><span class="nm" data-en="4 · Config">四、配置</span><span class="ds" data-en="Fill once, used everywhere: AP subjects / mistake binder / REMINDER / class schedule / packing rules. Every placeholder in module files points here.">路径与规则只填一次：AP科目 / 错题本 / REMINDER / 课表 / 物品规则。功能文件里的占位全部指向这里。</span><span class="cost" data-en="always">常开</span></div>
+    </div>
+    <div class="sidebox">
+      <h4 data-en="The lazy-loading cost sheet">懒加载的开销账</h4>
+      <div class="metric"><span data-en="AGENT.md (resident)">AGENT.md（常驻）</span><b>≈4K token</b></div>
+      <div class="metric"><span data-en="5 module files (on hit only)">5 个功能文件（命中才读）</span><b data-en="≈10K · on hit">≈10K · 按需</b></div>
+      <div class="metric"><span data-en="SETUP.md (first run only)">SETUP.md（初始化时才读）</span><b data-en="one-time">一次性</b></div>
+      <div class="metric"><span data-en="Without GAP">没装 GAP 的做法</span><b data-en="≈25K pasted every turn">每轮全文 ≈25K</b></div>
+      <h4 style="margin-top:20px" data-en="What happens on a pointer hit">指针命中后发生什么</h4>
+      <div class="funcline">
+        <span class="fchip" data-en='“do this” → gap01'>「做这个」→ gap01</span><span class="fchip" data-en='“open binder” → gap02'>「开错题本」→ gap02</span><span class="fchip" data-en='“sort today’s DingTalk” → gap03'>「整理今天的钉钉」→ gap03</span><span class="fchip" data-en='“what to bring today” → gap04'>「今天带什么」→ gap04</span><span class="fchip" data-en='“remember this” → gap05'>「记住这个」→ gap05</span><span class="fchip" data-en='“initialize” → SETUP'>「初始化」→ SETUP</span><span class="fchip" data-en='“port GAP to X” → ADAPT'>「把GAP带到X」→ ADAPT</span>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="sec reveal" id="assets">
+  <div class="sec-head"><span class="stamp">ASSETS 03</span><h2 data-en="The prompts are the actual product">提示词资产：才是本体</h2></div>
+  <p class="sub" data-en="The skill pack is just plumbing. What took months to polish and is worth sharing are the prompts below — first the ten universal rules, then each module’s full workflow.">技能只是装载工具。真正花三个月打磨、值得分享的，是下面这些原文——先是人人适用的十条规范，再是每个功能各自的完整工作流。</p>
+
+  <h3 style="font-size:1.2rem;margin:14px 0 4px" data-en="GAP_00 · Universal rules & tone (the global ten)">GAP_00 · 通用规范与语气（全局限制十条）</h3>
+  <div class="rules">
+    <div class="rule" data-en='<b>Verify materials first.</b> Missing stems, images, rubrics, scores → mark “missing / to confirm”, never invent.'><b>先核对材料。</b>缺原题/图/rubric/得分→写"缺失/待确认"，不编造。</div>
+    <div class="rule" data-en='<b>Keep the English original</b> — sub-parts, options, figures, units, terms; the CN parallel never edits the question.'><b>保留英文原题</b>与小问/选项/图表/单位/术语，中文对照不改题。</div>
+    <div class="rule" data-en='<b>Separate three sources:</b> official score &amp; answer / rubric-based AI analysis / low-confidence AI call.'><b>三种来源分开：</b>官方得分答案 / 依据rubric的AI分析 / AI不确定判断。</div>
+    <div class="rule" data-en='<b>Teach like a patient teacher:</b> what we do now, why, which formula, how the next step follows — no jumps.'><b>像耐心老师：</b>现在做什么、为什么、用什么公式、如何到下一步——不跳步。</div>
+    <div class="rule" data-en='<b>Every key term, on first use:</b> Chinese meaning + its sense in this question; skip trivia.'><b>关键术语首发即给中文义</b>+本题语境中的具体意思，不解释普通词。</div>
+    <div class="rule" data-en='<b>Short paragraphs, numbered steps, tables as needed</b> — one section per question, clearly indexed.'><b>短段落+编号步骤+必要表格</b>，一题一节、题号清楚，方便按题复习。</div>
+    <div class="rule" data-en='<b>Concise, direct, stepwise.</b> Answer the current question — never rewrite the whole notebook unprompted.'><b>简洁直接步骤化，</b>先答当前问题，不自动重写整本笔记。</div>
+    <div class="rule" data-en='<b>“update Q#X” touches only that Q;</b> “export the binder” triggers the full check + Word build.'><b>"更新第X题"只动那题；</b>"导出完整错题本"才统一检查生成Word。</div>
+    <div class="rule" data-en='<b>Can’t operate external systems? Own it:</b> ask for screenshots/pastes, list only “to-dos &amp; events to create”.'><b>外部系统操作不了就坦白：</b>索要截图/粘贴，只列"应创建的待办/日程"。</div>
+    <div class="rule" data-en='<b>Ask before guessing.</b> Missing info, unclear category, not sure it counts as a mistake — question first.'><b>不确定先问，</b>信息缺失、归类不明、算不算错题——问完再处理。</div>
+  </div>
+
+  <div class="fcard">
+    <div class="fid"><span class="no">01</span><span class="trigger" data-en='“do this” · “AP Q&amp;A”'>「做这个」·「AP问答」</span></div>
+    <div><h3 data-en="AP Q&amp;A &amp; variant drills">AP 学习问答与变式出题</h3>
+      <p class="why" data-en="Send one question: intent auto-detected (explain / solve / generate). Concepts listed first, then step-by-step — key calculations never skipped.">发一道题，自动判定意图（讲概念/答题/出题），先列涉及的AP概念再分步讲，关键计算绝不省略。</p>
+      <div class="chips"><span class="chip" data-en="#simple · plainer">#simple 更简单</span><span class="chip" data-en="#deep · go deeper">#deep 更深入</span><span class="chip" data-en="#Chinese · CN+terms">#Chinese 中文+术语</span><span class="chip" data-en="#more · 5 similar">#more 再来5题</span><span class="chip" data-en="#explain · worked demo">#explain 示范同类题</span><span class="chip" data-en="#practice · 5 variants">#practice 变式5题</span></div>
+      <p class="note" data-en="Five-part output: concept list → step-by-step solution → term glossary → answer + trap notes → materials still needed.">输出五段式：概念清单 → 分步解答 → 术语表 → 答案+易错提醒 → 待补材料。</p>
+    </div>
+  </div>
+  <div class="fcard">
+    <div class="fid"><span class="no">02</span><span class="trigger" data-en='“open binder” · “round 1”'>「开错题本」「第1轮」</span></div>
+    <div><h3 data-en="Unified mistake binder (FRQ + MCQ, 4-round loop)">统一错题本（FRQ + MCQ 四轮闭环）</h3>
+      <p class="why" data-en="The flagship, ~300 lines: register → ask my error cause → full card + plan → feedback check. Unique IDs, FRQ/MCQ cards apart, official vs AI scoring always separated.">核心资产，近 300 行：登记→问错因→错题卡+方案→反馈检查。题号唯一、FRQ/MCQ 分卡、官方分与AI判分永远分开。</p>
+      <div class="chips"><span class="chip" data-en="R1 register + ask cause">第1轮 登记+问错因</span><span class="chip" data-en="R2 card + plan">第2轮 错题卡+方案</span><span class="chip" data-en="R3 final plan → REMINDER">第3轮 REMINDER/最终方案</span><span class="chip" data-en="R4 format check">第4轮 格式检查</span><span class="chip" data-en="R1.5 backfill">1.5轮 补录机制</span><span class="chip" data-en="#restart · undo step">#restart 撤销上一步</span></div>
+      <p class="note" data-en="FRQ card: 13 sections, rubric scored point by point. MCQ card: every option A–E dissected. Calc / Physics / Micro / HG each carry subject riders.">FRQ卡 13 节rubric逐点判分；MCQ卡强制 A–E 逐项分析；数学/物理/微经/人文地理各有科目附加条款。</p>
+    </div>
+  </div>
+  <div class="fcard">
+    <div class="fid"><span class="no">03</span><span class="trigger" data-en='“sort today’s DingTalk”'>「整理今天的钉钉」</span></div>
+    <div><h3 data-en="DingTalk tasks & announcements">钉钉任务与通知整理</h3>
+      <p class="why" data-en="Sorts your self-chat into HW / To-Do / announcements: tasks become to-dos (full subject names, HW tag, DDL = night before next class, 22:00); starred notices become calendar events timed to that day’s classes.">从与自己的聊天记录里分拣出 HW / To Do / 通知：任务生成待办（科目全称、HW标签、DDL 按下节课倒推前一晚 22:00），带*通知按当天课程时间转成日程。</p>
+      <div class="chips"><span class="chip" data-en="dedupe: open + same → skip">去重：同名未完→跳过</span><span class="chip" data-en="short → copy verbatim">原文短→照抄</span><span class="chip" data-en="long → summarize + keep raw">原文长→总结+存原文</span><span class="chip" data-en="files: nudge download only">文件只提醒下载</span><span class="chip" data-en="intschool: same logic">检查 intschool 同逻辑</span></div>
+      <p class="note" data-en="When DingTalk / intschool is unreachable: ask for screenshots or pastes, output only “content to create” — never claim it was done.">拿不到钉钉/intschool 时：要截图或粘贴，输出"应创建的待办/日程内容"，绝不谎称已建。</p>
+    </div>
+  </div>
+  <div class="fcard">
+    <div class="fid"><span class="no">04</span><span class="trigger" data-en='“today’s to-dos” · “what to bring”'>「今天要完成什么」「今天带什么」</span></div>
+    <div><h3 data-en="Daily agenda & packing check">每日待办与物品提醒</h3>
+      <p class="why" data-en="Open to-dos sorted by deadline + today’s classes from the schedule + packing list generated strictly from the equipment rules, then a pass through REMINDER.">待办（只看未完成）按 DDL 排序 + 课表列当天课程 + 严格按物品规则表提醒该带什么，最后过一遍 REMINDER。</p>
+      <div class="chips"><span class="chip" data-en="no invented packing rules">物品规则不自创</span><span class="chip" data-en="schedule conflict → priority rule">课表冲突→按优先级规则</span><span class="chip" data-en="optional daily trigger">可挂每日定时提醒</span><span class="chip" data-en="gaps → “missing materials” list">缺料→列「缺失材料」</span></div>
+      <p class="note" data-en="Fixed five-part output: today’s tasks / key events / what to bring / REMINDER / missing materials.">固定输出五段：今日事项 / 重要活动 / 所需物品 / REMINDER / 缺失材料。</p>
+    </div>
+  </div>
+  <div class="fcard">
+    <div class="fid"><span class="no">05</span><span class="trigger" data-en='“remember this” · “where were we?”'>「记住这个」「上次说到哪了」</span></div>
+    <div><h3 data-en="Cross-session memory">跨会话记忆助手</h3>
+      <p class="why" data-en="Preferences, decisions + reasons, task progress, gotchas — written to memory/MEMORY.md before acting; every new session auto-restores.">偏好、决策及理由、任务进度、踩坑记录——先写进 memory/MEMORY.md 再继续干活，新会话开局自动恢复。</p>
+      <div class="chips"><span class="chip" data-en="auto-load on session start">会话开始自动读档</span><span class="chip" data-en="merge & dedupe before write">先合并去重再写入</span><span class="chip" data-en="“forget this” → tombstone, auditable">「忘掉这条」→标记删除留审计</span></div>
+      <p class="note" data-en='<b style="color:var(--red)">Privacy line:</b> passwords, keys, tokens, ID / phone numbers — never enter memory.'><b style="color:var(--red)">隐私红线：</b>密码、密钥、令牌、证件号、手机号——绝不入记忆。</p>
+    </div>
+  </div>
+  <div class="fcard" style="border-style:dashed;background:transparent">
+    <div class="fid"><span class="no" style="color:var(--ink-soft)" data-en="slot">位</span><span class="trigger" data-en='“save as persona”'>「存成人设」</span></div>
+    <div><h3 data-en="Persona slot · off by default, hot-swappable">人格位 · 默认关闭，随时插拔</h3>
+      <p class="why" data-en="System prompt ≠ persona. Want a character or coach voice? Paste the prompt with “save as persona” — the model files it, registers a trigger, and “enter &lt;name&gt;” mounts it. Study rules stay the floor.">系统提示词 ≠ 人格。想要角色、语气、学姐/教练人设？把提示词发一句"存成人设"，模型建文件进工具表、"进入××"启用；学习规则永远兜底。</p>
+      <div class="chips"><span class="chip" data-en="/stop · “enter &lt;name&gt;” anytime">/stop、"进入人格" 随时切换</span><span class="chip" data-en="rank: global rules &gt; module &gt; persona">优先级：全局限制 &gt; 功能 &gt; 人设</span></div>
+    </div>
+  </div>
+</section>
+<section class="sec reveal" id="start">
+  <div class="sec-head"><span class="stamp">START</span><h2 data-en='Three steps — the setup runs itself'>上手只有三步，配置不用自己做</h2></div>
+  <p class="sub" data-en='The whole system is one skill pack — prompt-loader.zip, 11 files. The model does the legwork; you just talk.'>整套系统就是一个技能包：<span class="mono">prompt-loader.zip</span>，11 个文件，模型负责跑腿，你只负责说话。</p>
+  <div class="steps">
+    <div class="step"><div class="n">01</div><h3 data-en='Get the pack'>拿到包</h3><p data-en='Hit the download button above, or send the zip into any AI-assistant chat and ask it to import the skill pack. Contents: SKILL.md + AGENT.md + SETUP.md + 5 modules + a persona slot.'>把 zip 发给自己的 AI 助手会话，或在客户端"导入技能包"。文件：1 个 SKILL.md + 1 个 AGENT.md + 1 个 SETUP.md + 5 个功能 + 人设位。</p></div>
+    <div class="step"><div class="n">02</div><h3 data-en='Say "initialize"'>说一声"初始化"</h3><p data-en='The SETUP wizard probes environment & dependencies, collects all 7 config items in ONE message (every item has a recommended default), then builds the binder skeleton, REMINDER and memory files itself — paths written back into AGENT.md.'>SETUP.md 向导自动探测环境与依赖，一条消息收齐配置（7 项，全部带推荐默认值），然后自己建错题本四分区骨架、REMINDER、记忆文件，把路径写回 AGENT.md。</p></div>
+    <div class="step"><div class="n">03</div><h3 data-en='Work with trigger phrases'>用触发词干活</h3><p data-en='Post a problem → “do this”. Review mistakes → “open binder”. Morning → “what to bring”. “exit module” returns you to normal chat; “change config” reopens the wizard anytime.'>发题说「做这个」，复习说「开错题本」，早上说「今天带什么」。说「退出功能」回到普通对话。以后随时「改配置」重新进向导。</p></div>
+  </div>
+
+  <div class="cmdbox">
+      <div class="cmd-head"><h3 data-en="Model command — one message = download + install + setup">模型指令下载 · 对 AI 说这一段就够了</h3><button class="copybtn" id="copyCmd" data-en="Copy command">复制指令</button></div>
+      <pre class="cmdtext" id="cmdText" data-en='Send this to an AI agent that can run files (QwenWork / Claude / ChatGPT code mode): Download https://raw.githubusercontent.com/Baselander/GAP/main/prompt-loader.zip and unzip it; install the prompt-loader/ folder as a skill; then read prompts/AGENT.md and follow prompts/SETUP.md to run the initialization wizard — ask all config items in one message, create the mistake binder, REMINDER and memory files with recommended defaults, write paths back into AGENT.md, save the skill version, and end by showing me the trigger cheat-sheet. Project page: https://baselander.github.io/GAP-intro.html'>发给能下载文件的 AI 助手（千问办公 / Claude / ChatGPT 代码模式等）：
+请下载 https://raw.githubusercontent.com/Baselander/GAP/main/prompt-loader.zip 并解压，把 prompt-loader/ 安装为技能；然后读取 prompts/AGENT.md，按 prompts/SETUP.md 把初始化向导走完——配置项一条消息问齐，优先用推荐默认值，自动创建错题本、REMINDER、记忆文件并把路径写回 AGENT.md；完成后把触发词速查表发给我。项目介绍页：https://baselander.github.io/GAP-intro.html</pre>
+      <p class="cmdnote" data-en="No file-capable agent? Unzip manually, send SKILL.md and the prompts/ folder to your assistant, and say the same thing. The agent reading this page can fetch the zip itself — the download URL never needs an account. Using a different agent (ChatGPT / Claude / Cursor / workbuddy…)? Append: “then follow prompts/ADAPT.md to port GAP into <tool> and send me the install kit.”">模型不能联网下载？解压后把 SKILL.md 和 prompts/ 文件夹发给助手，说同样的话即可。链接无需登录，任何模型/浏览器都能直接取。想在别的 Agent 里用（ChatGPT / Claude / Cursor / workbuddy…），在指令末尾补一句「再按 prompts/ADAPT.md 把系统移植到〈工具名〉」。</p>
+    </div>
+    <h3 style="margin:40px 0 0;font-size:1.2rem" data-en='Trigger cheat-sheet — the tool table, at work'>触发词速查表（就是这张工具表在工作）</h3>
+  <table class="trig">
+    <tr><th data-en='Say…'>说…</th><th data-en='Pointer loaded'>加载的指针文件</th><th data-en='You get'>得到什么</th><th data-en='How to stop'>怎么停</th></tr>
+    <tr><td data-en='“do this” / “AP Q&A” / 做这个 / AP问答'>做这个 / AP问答</td><td class="mono">functions/gap01-ap-qa.md</td><td data-en="Concept list → step-by-step solution → glossary → variants; 6 in-module phrases (#simple #deep #Chinese…)">概念清单→分步讲解→术语表→变式题；支持 #simple #deep #Chinese 等 6 个指令</td><td data-en="exit module">退出功能</td></tr>
+    <tr><td data-en='“open binder” / “round 1” / 开错题本 / 第1轮'>开错题本 / 第1轮</td><td class="mono">functions/gap02-mistakes.md</td><td data-en="Point-by-point FRQ rubric scoring; MCQ options A–E; 4-round loop; long-term plans → REMINDER">FRQ rubric 逐点判分、MCQ 逐项排除、四轮闭环 + 长期方案进 REMINDER</td><td data-en="exit module / #restart">退出功能 / #restart</td></tr>
+    <tr><td data-en='“sort today’s DingTalk” / 整理今天的钉钉'>整理今天的钉钉</td><td class="mono">functions/gap03-dingtalk.md</td><td data-en="Tasks become to-dos (full subject name, HW tag, DDL 22:00 before next class); starred notices become timed events">HW/To Do 转待办、*通知转日程；平台不可用时改走截图粘贴，绝不谎称已建</td><td data-en="exit module">退出功能</td></tr>
+    <tr><td data-en='“what to bring today” / “run REMINDER” / 今天带什么 / 过REMINDER'>今天带什么 / 过REMINDER</td><td class="mono">functions/gap04-daily.md</td><td data-en="Open to-dos by deadline + today’s classes + packing strictly per rules — then the REMINDER pass">今日事项按 DDL 排序 + 严格照物品规则表打包 + 走一遍 REMINDER</td><td data-en="exit module">退出功能</td></tr>
+    <tr><td data-en='“remember this” / “where were we” / 记住这个 / 上次说到哪了'>记住这个 / 上次说到哪了</td><td class="mono">functions/gap05-memory.md</td><td data-en="Prefs / decisions / progress / gotchas written to memory/MEMORY.md before acting; new sessions restore on open">读写 memory/MEMORY.md：偏好/决策/进度/踩坑；忘掉=标记删除不物理删</td><td data-en="exit module">退出功能</td></tr>
+    <tr><td data-en='“initialize” / “change config” / 初始化 / 改配置'>初始化 / 改配置</td><td class="mono">SETUP.md</td><td data-en="One-shot init: creates files, probes dependencies (docx / xlsx / DingTalk / scheduler) with graceful fallbacks, writes config back">一键初始化：建文件、探测依赖（docx/xlsx/钉钉/计划任务，缺则自动降级）、回写配置</td><td data-en="wizard exits on its own">向导走完自动退出</td></tr>
+    <tr><td data-en='“port GAP to X” / 适配到 &lt;工具&gt;'>适配其他软件 / port to X</td><td class="mono">prompts/ADAPT.md</td><td data-en="Generates a port kit for any other agent (ChatGPT, Claude, Cursor, workbuddy…): install steps fitted to its powers, a paste-ready master prompt in Chinese + English, dependency fallbacks, and a verification list">按目标 Agent 能力出移植包：专属安装步骤 + 单文件母提示词（中英双语版）+ 依赖降级方案 + 触发词验证清单</td><td data-en="wizard exits on its own">向导走完自动退出</td></tr>
+  </table>
+
+  <h3 style="margin:40px 0 0;font-size:1.2rem" data-en="FAQ">常见问题</h3>
+  <div class="faq">
+    <details><summary data-en="Want a persona or voice?">想要人设/语气怎么办？</summary><p data-en='Ships empty by default. Paste the persona prompt and say “save as persona” — it registers “enter &lt;name&gt;”; /stop takes it off. A system prompt ≠ a character: the study rules always keep the floor.'>把人格提示词丢给它，说「存成人设」。模型建文件进工具表，之后一句「进入××」启用、「/stop」停用。默认没有人格——系统提示词 ≠ 角色扮演，学习规则永远优先。</p></details>
+    <details><summary data-en="Add your own module?">想加自己的功能（比如写托福作文）？</summary><p data-en='Paste the long prompt and say “save as module”. The model writes prompts/functions/<name>.md, registers the trigger, validates, saves — live next turn. Zero config editing.'>把长提示词发过来说「存成功能」，模型写入 <span class="mono">prompts/functions/</span> 并登记工具表，校验保存，下一轮生效。不用碰任何配置文件。</p></details>
+    <details><summary data-en="Can classmates use the zip?">别人拿走 zip 能用吗？</summary><p data-en='Yes — the pack carries no personal data; every path is a to-fill blank and each user initializes their own. The universal ten are an anti-hallucination protocol that works far beyond AP.'>能。包里没有你的任何隐私数据——路径都是【待补】，各自初始化各自的。十条通用规范是 AP 学生之外也通用的"防幻觉协议"。</p></details>
+    <details><summary data-en='Can I run it inside another agent (ChatGPT / Claude / Cursor / workbuddy)?'>能在别的 Agent 里用吗（ChatGPT / Claude / Cursor / workbuddy…）？</summary><p data-en='Yes. The pack is plain markdown with zero vendor lock-in. Say “port GAP to &lt;tool&gt;” and the ADAPT wizard checks what that agent can do (files? projects? browsing? vision?), then outputs tool-specific install steps plus a single-file master prompt — a condensed bilingual copy of the ten rules and all five modules — for chat-only environments where files cannot be mounted. Missing capabilities degrade to paste workflows; unverified features are flagged, not faked.'>能。整套就是纯 markdown，无厂商绑定。说「适配到某工具」，ADAPT 向导会核对目标 Agent 能力（文件/项目区/联网/识图），产出该工具的专属安装步骤 + 单文件母提示词（十条规范与五模块的中英压缩版），供不能挂文件的纯聊天环境直接粘贴；缺能力自动降级为粘贴流程，查不实的特性只标注不臆造。</p></details>
+<details><summary data-en="What does it save vs pasting everything?">和直接粘全文相比，省了什么？</summary><p data-en='Roughly 4K tokens stay resident (AGENT.md); the ~25K of module text loads only on hit. Rules can’t leak across modules — inactive ones aren’t in context at all.'>常驻只有 4K token（AGENT.md），25K 的功能原文按需加载。模型不会"忘了哪条规则"，因为没激活的功能根本不在上下文里，不会串台。</p></details>
+  </div>
+</section>
+
+</main>
+<footer class="wrap">
+  <p data-en='<b>GAP · General AP Prompts</b> — a resident prompt system by an AP student, shared peer-to-peer as one zip. Ten anti-hallucination rules + five pointer-loaded modules; yet another “prompt collection” it is not.'><b>GAP · General AP Prompts</b> —— 一个 AP 学生的常驻提示词系统，同学之间用 zip 互相传递。核心是十条防幻觉规范 + 五个按指针加载的功能，不是又一个"提示词收藏夹"。</p>
+  <p style="margin-top:10px" class="mono" data-en='Layout: SKILL.md · prompts/AGENT.md · prompts/SETUP.md · prompts/functions/gap01…05 · prompts/personas/ (persona slot, empty). Downloads point at Baselander/GAP on GitHub.'>结构：SKILL.md · prompts/AGENT.md · prompts/SETUP.md · prompts/functions/gap01…05 · prompts/personas/（人设位，默认空）｜下载直达 GitHub: Baselander/GAP</p>
+  <p style="margin-top:8px"><a href="https://github.com/Baselander/GAP" data-en="GitHub repo">GitHub 仓库</a> · <a href="https://raw.githubusercontent.com/Baselander/GAP/main/prompt-loader.zip" data-en="prompt-loader.zip (direct download)">prompt-loader.zip（直接下载）</a></p>
+</footer>
+<script>
+/* 下载：下载直达 GitHub：Baselander/GAP 仓库根目录的 prompt-loader.zip（raw 链接，传上去即生效，无需 Pages）。
+   若改用 Releases：备用分发：https://github.com/Baselander/GAP/releases/latest/download/prompt-loader.zip（建 Release 后） */
+(function(){
+  var els=[].slice.call(document.querySelectorAll('[data-en]'));
+  els.forEach(function(e){ e.dataset.zh=e.innerHTML; });
+  var TITLE={zh:'GAP · AP 学习提示词系统 — 从此不用粘贴任何提示词',
+             en:'GAP · AP Prompt System — never paste a prompt again'};
+  function setLang(l){
+    if(l!=='en')l='zh';
+    document.documentElement.lang=(l==='en')?'en':'zh-CN';
+    els.forEach(function(e){ e.innerHTML=(l==='en')?e.dataset.en:e.dataset.zh; });
+    document.title=TITLE[l];
+    var z=document.getElementById('langZh'),en2=document.getElementById('langEn');
+    if(z)z.setAttribute('aria-pressed',String(l==='zh'));
+    if(en2)en2.setAttribute('aria-pressed',String(l==='en'));
+    try{localStorage.setItem('gap-lang',l);}catch(_){}
+  }
+  window.addEventListener('DOMContentLoaded',function(){
+    var z=document.getElementById('langZh'),en2=document.getElementById('langEn');
+    if(z)z.addEventListener('click',function(){setLang('zh');});
+    if(en2)en2.addEventListener('click',function(){setLang('en');});
+    var sv=null;try{sv=localStorage.getItem('gap-lang');}catch(_){}
+    if(sv==='en')setLang('en');
+  });
+})();
+(function(){
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var bubs = document.querySelectorAll('.bub[data-d]');
+  var box = document.querySelector('.demo .body');
+  if(reduce){ bubs.forEach(function(b){b.classList.add('on')}); }
+  else{
+    var i = 0;
+    (function next(){
+      if(i >= bubs.length){
+        setTimeout(function(){ bubs.forEach(function(b){b.classList.remove('on')}); i=0; setTimeout(next, 900); }, 4200);
+        return;
+      }
+      var b = bubs[i++]; b.classList.add('on');
+      if(box) box.scrollTop = box.scrollHeight;
+      setTimeout(next, b.classList.contains('bot') || b.classList.contains('load') ? 1150 : 650);
+    })();
+  }
+  var io = new IntersectionObserver(function(es){
+    es.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add('on'); io.unobserve(e.target);} });
+  }, {threshold:.12});
+  document.querySelectorAll('.reveal').forEach(function(el){ io.observe(el); });
+})();
+(function(){
+  var cb=document.getElementById('copyCmd'); if(!cb) return;
+  cb.addEventListener('click',function(){
+    var t=document.getElementById('cmdText').innerText;
+    function done(){ var old=document.documentElement.lang==='en'?'Copied ✓':'已复制 ✓';
+      cb.textContent=old; setTimeout(function(){ cb.textContent=(document.documentElement.lang==='en')?'Copy command':'复制指令'; },1600); }
+    if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(t).then(done,done); }
+    else{ var ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select();
+      try{document.execCommand('copy');}catch(_){} document.body.removeChild(ta); done(); }
+  });
+})();
+</script>
+</body>
+</html>
